@@ -63,16 +63,28 @@ public class AuditEventoConsumer {
                 detalle(dto));
     }
 
-    /** "Tecnico: Pedro Soto · Comentario: llegue al lugar" */
+    /**
+     * "Tecnico: Pedro Soto · Comentario: llegue al lugar",
+     * "Reasignada a Luis Diaz (venia de EN_DESPLAZAMIENTO)",
+     * "Liberada por Pedro Soto · Motivo: pinchazo en la ruta".
+     */
     static String detalle(AuditEventoDto dto) {
         List<String> partes = new ArrayList<>();
-        boolean asignacion = "ASIGNADA".equalsIgnoreCase(dto.tipoEvento());
-        if (asignacion && dto.tecnicoNombre() != null && !dto.tecnicoNombre().isBlank()) {
-            boolean reasignacion = "ASIGNADA".equalsIgnoreCase(dto.estadoAnterior());
-            partes.add((reasignacion ? "Reasignada a " : "Tecnico: ") + dto.tecnicoNombre().trim());
+        boolean conTecnico = dto.tecnicoNombre() != null && !dto.tecnicoNombre().isBlank();
+        boolean liberacion = "POR_REASIGNAR".equalsIgnoreCase(dto.tipoEvento());
+        if ("ASIGNADA".equalsIgnoreCase(dto.tipoEvento()) && conTecnico) {
+            // Reasignacion: la orden venia con (o de) otro tecnico, no recien creada.
+            boolean reasignacion = dto.estadoAnterior() != null && !"CREADA".equalsIgnoreCase(dto.estadoAnterior());
+            partes.add(reasignacion
+                    ? "Reasignada a " + dto.tecnicoNombre().trim()
+                            + ("ASIGNADA".equalsIgnoreCase(dto.estadoAnterior()) ? "" : " (venia de " + dto.estadoAnterior() + ")")
+                    : "Tecnico: " + dto.tecnicoNombre().trim());
+        }
+        if (liberacion) {
+            partes.add(conTecnico ? "Liberada por " + dto.tecnicoNombre().trim() : "Liberada");
         }
         if (dto.nota() != null && !dto.nota().isBlank()) {
-            partes.add("Comentario: " + dto.nota().trim());
+            partes.add((liberacion ? "Motivo: " : "Comentario: ") + dto.nota().trim());
         }
         return partes.isEmpty() ? null : String.join(" · ", partes);
     }
